@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Putting Training</title>
+<meta name="claude:search" content="Putting Training ist eine Trainings-App für Disc Golf. Man wählt einen Trainingsmodus wie Fester Abstand, Leiter, Rund um den Korb oder Serie, tippt nach jedem Putt Treffer oder Fehlversuch und sieht danach Statistiken zu Trefferquote und Distanzen. Die Vorgaben lassen sich in den Einstellungen anpassen. Ähnlich wie ein Putt-Tracker oder Putt-Counter.">
+<meta name="theme-color" content="#14201b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: eine Spalte, Inhalt scrollt, Tab-Leiste unten. Sportlich-kompakt, große Tasten für den Daumen. */
+:root{
+  --bg:#f2f5f3; --surface:#ffffff; --surface2:#e9eeeb; --ink:#14201b; --muted:#5a6a62; --line:#d7dfdb;
+  --accent:#2457a6; --accent-ink:#ffffff;
+  --hit:#2b8a3e; --hit-ink:#ffffff; --miss:#d9480f; --miss-ink:#ffffff;
+  --font-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1411; --surface:#17201c; --surface2:#202b26; --ink:#e8efeb; --muted:#93a39b; --line:#2a3630;
+    --accent:#7aa7ff; --accent-ink:#0a1530;
+    --hit:#51cf66; --hit-ink:#07240f; --miss:#ff8a4c; --miss-ink:#2b0f02;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1411; --surface:#17201c; --surface2:#202b26; --ink:#e8efeb; --muted:#93a39b; --line:#2a3630;
+  --accent:#7aa7ff; --accent-ink:#0a1530;
+  --hit:#51cf66; --hit-ink:#07240f; --miss:#ff8a4c; --miss-ink:#2b0f02;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.4;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:30px;line-height:1.05}
+h2{font-size:22px}
+h3{font-size:18px}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+
+#app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+.screen{flex:1;min-height:0;overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px;display:flex;flex-direction:column;gap:14px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.head .sub{font-size:14px;color:var(--muted)}
+
+.nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{background:none;border:0;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:12px;font-weight:600;min-height:56px}
+.nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button[aria-current="page"]{color:var(--accent)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card.tap{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid var(--line)}
+.card.tap:active{background:var(--surface2)}
+.card .grow{flex:1;min-width:0}
+.card .title{font-family:var(--font-display);font-weight:700;font-size:21px;line-height:1.1}
+.card .desc{font-size:14px;color:var(--muted);margin-top:3px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.go{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.go svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+.btn{border:0;border-radius:12px;padding:14px 18px;font-weight:600;font-size:17px;background:var(--accent);color:var(--accent-ink);min-height:48px}
+.btn.ghost{background:var(--surface2);color:var(--ink)}
+.btn.danger{background:var(--miss);color:var(--miss-ink)}
+.btn.small{padding:8px 12px;font-size:14px;min-height:36px;border-radius:10px}
+.btn.block{width:100%}
+.btn:active{filter:brightness(.92)}
+.back{background:none;border:0;color:var(--accent);font-weight:600;padding:6px 0;display:inline-flex;align-items:center;gap:4px;min-height:40px}
+
+.bar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.bar.hit>i{background:var(--hit)}
+
+/* Stepper, Segmente, Schalter */
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .lbl{flex:1;min-width:0}
+.row .lbl small{display:block;color:var(--muted);font-size:13px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:22px;line-height:1;font-weight:600}
+.stepper output{min-width:64px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:8px 12px;font-weight:600;font-size:14px;min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.switch{position:relative;width:50px;height:30px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:background .15s;pointer-events:none}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Training läuft */
+.play{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.play .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.play .mode{font-family:var(--font-display);font-weight:700;font-size:20px}
+.distbox{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0}
+.distbox .big{font-family:var(--font-display);font-weight:700;font-size:84px;line-height:.95;text-align:center;font-variant-numeric:tabular-nums}
+.distbox .big small{font-size:32px;margin-left:4px;color:var(--muted)}
+.distbox .step{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:28px;line-height:1}
+.where{text-align:center;color:var(--muted);font-weight:500}
+.dots{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;min-height:14px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--hit)}
+.dots i.m{background:var(--miss)}
+.dots i.cur{background:transparent;border:2px solid var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center}
+.kpi b{display:block;font-family:var(--font-display);font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.pad{flex:1;min-height:150px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pad button{border:0;border-radius:18px;font-family:var(--font-display);font-weight:700;font-size:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.pad button small{font-family:var(--font-body);font-size:14px;font-weight:500;opacity:.85}
+.pad .hit{background:var(--hit);color:var(--hit-ink)}
+.pad .miss{background:var(--miss);color:var(--miss-ink)}
+.pad button:active{filter:brightness(.9);transform:scale(.985)}
+.dirs{flex:1;min-height:150px;display:flex;flex-direction:column;gap:10px}
+.dirs .grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px}
+.dirs .grid button{border:2px solid var(--miss);background:var(--surface);color:var(--ink);border-radius:14px;font-weight:600;font-size:20px}
+.dirs .grid button:active{background:var(--miss);color:var(--miss-ink)}
+.stations{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;justify-content:flex-start}
+.stations span{flex:none;padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--muted);font-size:13px;font-weight:600}
+.stations span.on{background:var(--accent);color:var(--accent-ink)}
+.stations span.done{opacity:.55}
+
+/* Auswertung */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font-family:var(--font-display);font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;min-width:100%}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .goal{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 4}
+svg .b{fill:var(--accent)}
+svg .b.faint{opacity:.4}
+svg .ln{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+svg .pt{fill:var(--accent)}
+svg text{fill:var(--muted);font-size:11px;font-family:var(--font-body)}
+svg text.v{fill:var(--ink);font-weight:600}
+.seg2{display:flex;gap:8px;flex-wrap:wrap}
+.filters{display:flex;flex-direction:column;gap:10px}
+.filters .seg{align-self:stretch}
+.filters .seg button{flex:1;padding:8px 4px}
+.period{display:flex;align-items:center;gap:8px}
+.period .plabel{flex:1;text-align:center;font-weight:600}
+.period .btn{min-width:46px;font-size:22px;line-height:1;padding:4px 10px}
+.period .btn:disabled{opacity:.35}
+select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px}
+.miss-row{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.miss-row .bar{height:10px}
+.miss-row .bar>i{background:var(--miss)}
+.hist{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.hist:first-child{border-top:0}
+.hist .pc{font-family:var(--font-display);font-weight:700;font-size:28px;min-width:62px;text-align:right}
+.empty{text-align:center;color:var(--muted);padding:28px 8px}
+
+/* Dialog */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.dlg{background:var(--surface);color:var(--ink);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:88%;overflow:auto}
+.dlg .btns{display:flex;gap:8px;flex-wrap:wrap}
+.dlg .btns .btn{flex:1;min-width:110px}
+textarea{width:100%;min-height:150px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.warn{background:var(--miss);color:var(--miss-ink);padding:10px 14px;border-radius:12px;font-weight:500;font-size:14px}
+.note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+'use strict';
+
+/* ---------- Daten & Speicher ---------- */
+const KEY = 'dgputt.v1';
+const FT = 3.28084;
+const DEFAULTS = {
+  unit: 'm', theme: 'auto', trackMiss: true, haptics: true, sound: false, wake: true, goal: 50,
+  fixed:  { distance: 8, total: 20 },
+  ladder: { start: 4, step: 2, stations: 5, perStation: 3 },
+  random: { min: 5, max: 12, total: 20 },
+  jyly:   { rounds: 20, top: 10 },
+  streak: { distance: 7, target: 10 }
+};
+const MODES = {
+  fixed: { name: 'Fester Abstand', desc: 'Putts aus einer Distanz. Den Abstand kannst du während des Trainings ändern. Bei 0 Putts läuft die Einheit offen, bis du sie beendest.',
+    params: [ {k:'distance', l:'Distanz', t:'dist'}, {k:'total', l:'Anzahl Putts', t:'int', min:0, max:300, step:5, zero:'offen'} ] },
+  random: { name: 'Zufällige Distanz', desc: 'Nach jedem Putt würfelt die App eine neue Distanz zwischen deinem Minimum und Maximum. So übst du Distanzgefühl wie auf der Bahn. Bei 0 Putts läuft die Einheit offen.',
+    params: [ {k:'min', l:'Minimale Distanz', t:'dist'}, {k:'max', l:'Maximale Distanz', t:'dist'}, {k:'total', l:'Anzahl Putts', t:'int', min:0, max:300, step:5, zero:'offen'} ] },
+  jyly: { name: 'Jyly', desc: 'Je Runde 5 Putts vom selben Tee, am Anfang aus der weitesten Distanz. Die Treffer bestimmen den nächsten Tee: 5 Treffer bleiben auf dem weitesten Tee, jeder fehlende Treffer führt 1 m näher ran, ab 0 Treffern sind es 5 m weniger. Ein Treffer zählt so viele Punkte wie die Distanz in Metern. Standard: 20 Runden, maximal 1000 Punkte.',
+    params: [ {k:'rounds', l:'Runden', t:'int', min:1, max:40, step:1}, {k:'top', l:'Weiteste Distanz', t:'dist'} ] },
+  ladder: { name: 'Leiter', desc: 'Mehrere Stationen, jede ein Stück weiter vom Korb. An jeder Station eine feste Zahl Putts.',
+    params: [ {k:'start', l:'Start-Distanz', t:'dist'}, {k:'step', l:'Schrittweite', t:'dist'}, {k:'stations', l:'Stationen', t:'int', min:2, max:12, step:1}, {k:'perStation', l:'Putts pro Station', t:'int', min:1, max:10, step:1} ] },
+  streak: { name: 'Serie', desc: 'Treffer am Stück. Ein Fehlputt setzt die Serie auf null. Fertig, sobald die Zielserie steht.',
+    params: [ {k:'distance', l:'Distanz', t:'dist'}, {k:'target', l:'Zielserie', t:'int', min:3, max:50, step:1} ] }
+};
+const MISS = { s:'Zu kurz', g:'Zu lang', l:'Links', r:'Rechts', o:'Ausgespuckt', '':'Ohne Angabe' };
+
+function merge(base, over) {
+  const out = {};
+  for (const k in base) {
+    if (base[k] && typeof base[k] === 'object') out[k] = merge(base[k], (over && over[k]) || {});
+    else out[k] = (over && k in over) ? over[k] : base[k];
+  }
+  return out;
+}
+let storageOK = true;
+function normalize(o) {
+  o = o || {};
+  const sessions = Array.isArray(o.sessions) ? o.sessions : [];
+  let active = o.active || null;
+  if (active && !MODES[active.mode]) {
+    if (active.putts && active.putts.length) { active.end = Date.now(); delete active.cur; sessions.push(active); }
+    active = null;
+  }
+  return { settings: merge(DEFAULTS, o.settings), sessions, active };
+}
+const modeName = k => (MODES[k] && MODES[k].name) || (k === 'atw' ? 'Rund um den Korb' : String(k));
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); }
+  catch (e) { storageOK = false; }
+  return normalize({});
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { storageOK = false; }
+}
+let db = load();
+const S = () => db.settings;
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'on') for (const ev in v) e.addEventListener(ev, v[ev]);
+    else if (k === 'svg') e.innerHTML = v;
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const factor = () => S().unit === 'ft' ? FT : 1;
+const toU = m => m * factor();
+const fromU = v => Math.round(v / factor() * 100) / 100;
+const uLabel = () => S().unit;
+const fmtD = m => Math.round(toU(m)) + ' ' + uLabel();
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtDate = ts => new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const fmtTime = ts => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const ICON = {
+  train: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  hist:  '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  set:   '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+  go:    '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  back:  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
+};
+
+/* ---------- Auswertungs-Logik ---------- */
+function streaks(putts) {
+  let cur = 0, best = 0;
+  for (const p of putts) { if (p.h) { cur++; if (cur > best) best = cur; } else cur = 0; }
+  return { cur, best };
+}
+function randDist(p, last) {
+  const lo = Math.max(1, Math.round(toU(p.min))), hi = Math.max(lo, Math.round(toU(p.max)));
+  if (hi === lo) return fromU(lo);
+  const prev = last != null ? Math.round(toU(last)) : null;
+  let v;
+  do { v = lo + Math.floor(Math.random() * (hi - lo + 1)); } while (v === prev);
+  return fromU(v);
+}
+function jylyTee(s, r) {
+  if (r === 0) return s.params.top;
+  const made = s.putts.slice((r - 1) * 5, r * 5).filter(x => x.h).length;
+  return Math.max(1, s.params.top - (5 - made));
+}
+function jylyScore(putts) { return Math.round(putts.reduce((a, x) => a + (x.h ? x.d : 0), 0)); }
+function distanceFor(s) {
+  const p = s.params, n = s.putts.length;
+  if (s.mode === 'fixed') return s.cur != null ? s.cur : p.distance;
+  if (s.mode === 'random') return s.cur != null ? s.cur : randDist(p, null);
+  if (s.mode === 'jyly') return jylyTee(s, Math.min(Math.floor(n / 5), p.rounds - 1));
+  if (s.mode === 'ladder') return p.start + Math.min(Math.floor(n / p.perStation), p.stations - 1) * p.step;
+  return p.distance;
+}
+function isDone(s) {
+  const n = s.putts.length, p = s.params;
+  if (s.mode === 'fixed' || s.mode === 'random') return p.total > 0 && n >= p.total;
+  if (s.mode === 'jyly') return n >= p.rounds * 5;
+  if (s.mode === 'ladder') return n >= p.stations * p.perStation;
+  if (s.mode === 'streak') return streaks(s.putts).cur >= p.target;
+  return false;
+}
+
+/* ---------- Zustand der Oberfläche ---------- */
+const ui = { tab: 'train', view: 'tabs', cfgMode: null, cfg: null, pending: false, summary: null, gran: 'month', off: 0, mode: 'all' };
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && S().wake && navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+function applyTheme() {
+  const t = S().theme;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+
+/* ---------- Feedback ---------- */
+let actx = null;
+function beep(hit) {
+  if (!S().sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    const tones = hit ? [[660, 0], [880, .09]] : [[220, 0]];
+    for (const [f, d] of tones) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(.18, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .14);
+      o.connect(g); g.connect(actx.destination); o.start(t + d); o.stop(t + d + .16);
+    }
+  } catch (e) {}
+}
+function buzz(hit) {
+  if (!S().haptics) return;
+  try { navigator.vibrate && navigator.vibrate(hit ? 30 : [20, 40, 20]); } catch (e) {}
+}
+
+/* ---------- Bausteine ---------- */
+function stepper(def, get, set) {
+  const out = h('output');
+  const isDist = def.t === 'dist';
+  const lim = isDist ? { min: 1, max: S().unit === 'ft' ? 80 : 25, step: 1 } : def;
+  const read = () => isDist ? Math.round(toU(get())) : get();
+  const show = () => { const v = read(); out.textContent = (!isDist && def.zero && v === 0) ? def.zero : (isDist ? v + ' ' + uLabel() : v); };
+  const bump = dir => {
+    let v = read() + dir * lim.step;
+    v = Math.max(lim.min, Math.min(lim.max, v));
+    set(isDist ? fromU(v) : v); show();
+  };
+  show();
+  return h('div', { class: 'stepper' },
+    h('button', { type: 'button', 'aria-label': def.l + ' verringern', on: { click: () => bump(-1) } }, '\u2212'),
+    out,
+    h('button', { type: 'button', 'aria-label': def.l + ' erhöhen', on: { click: () => bump(1) } }, '+'));
+}
+function seg(options, value, onPick) {
+  const wrap = h('div', { class: 'seg', role: 'group' });
+  options.forEach(([v, label]) => wrap.append(h('button', { type: 'button', 'aria-pressed': String(v === value), on: { click: () => onPick(v) } }, label)));
+  return wrap;
+}
+function toggle(id, checked, onChange) {
+  return h('label', { class: 'switch' },
+    h('input', { type: 'checkbox', id, checked: checked, on: { change: e => onChange(e.target.checked) } }),
+    h('span'));
+}
+function modal(title, body, buttons) {
+  return new Promise(resolve => {
+    const done = v => { ovl.remove(); resolve(v); };
+    const ovl = h('div', { class: 'ovl', on: { click: e => { if (e.target === ovl) done(null); } } },
+      h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h2', null, title), body,
+        h('div', { class: 'btns' }, buttons.map(b => h('button', { type: 'button', class: 'btn ' + (b.kind || ''), on: { click: () => done(b.value) } }, b.label)))));
+    document.body.append(ovl);
+  });
+}
+
+/* ---------- Diagramme ---------- */
+function barChart(items, o) {
+  o = o || {};
+  const max = o.max || 100, hgt = 190, pl = 32, pr = 8, pt = 16, pb = 38;
+  const W = Math.max(320, pl + pr + items.length * 32), iw = W - pl - pr, ih = hgt - pt - pb;
+  const slot = iw / items.length, bw = Math.min(22, slot * .72);
+  let s = '';
+  [0, .5, 1].forEach(t => {
+    const y = pt + ih * (1 - t);
+    s += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 5}" y="${y + 4}" text-anchor="end">${esc(Math.round(max * t))}${o.suffix || ''}</text>`;
+  });
+  if (o.goal && o.goal <= max) { const y = pt + ih * (1 - o.goal / max); s += `<line class="goal" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/>`; }
+  items.forEach((it, i) => {
+    const x = pl + slot * i + (slot - bw) / 2, bh = ih * Math.min(it.v, max) / max, y = pt + ih - bh, cx = x + bw / 2;
+    s += `<rect class="b${it.n != null && it.n < 5 ? ' faint' : ''}" x="${x}" y="${y}" width="${bw}" height="${Math.max(bh, 0)}" rx="3"/>`;
+    s += `<text class="v" x="${cx}" y="${y - 3}" text-anchor="middle">${esc(it.v)}</text>`;
+    s += `<text x="${cx}" y="${hgt - 22}" text-anchor="middle">${esc(it.label)}</text>`;
+    if (it.n != null) s += `<text x="${cx}" y="${hgt - 8}" text-anchor="middle" opacity=".7">${esc(it.n)}</text>`;
+  });
+  return h('div', { class: 'scroll' + (o.end ? ' end' : '') }, h('div', { svg: `<svg viewBox="0 0 ${W} ${hgt}" width="${W}" height="${hgt}" role="img" aria-label="${esc(o.label || 'Diagramm')}">${s}</svg>` }));
+}
+function lineChart(vals, o) {
+  o = o || {};
+  const W = 340, hgt = 168, pl = 32, pr = 12, pt = 24, pb = 22, iw = W - pl - pr, ih = hgt - pt - pb;
+  let s = '';
+  [0, 50, 100].forEach(t => {
+    const y = pt + ih * (1 - t / 100);
+    s += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 5}" y="${y + 4}" text-anchor="end">${t}%</text>`;
+  });
+  const pts = vals.map((v, i) => [pl + (vals.length === 1 ? iw / 2 : iw * i / (vals.length - 1)), pt + ih * (1 - v / 100)]);
+  s += `<polyline class="ln" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+  pts.forEach((p, i) => { s += `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 5 : 3}"/>`; });
+  const last = pts[pts.length - 1];
+  if (last) s += `<text class="v" x="${Math.min(last[0], W - pr - 10)}" y="${last[1] - 9}" text-anchor="middle">${vals[vals.length - 1]}%</text>`;
+  s += `<text x="${pl}" y="${hgt - 5}">älter</text><text x="${W - pr}" y="${hgt - 5}" text-anchor="end">neu</text>`;
+  return h('div', { svg: `<svg viewBox="0 0 ${W} ${hgt}" width="100%" role="img" aria-label="${esc(o.label || 'Verlauf')}">${s}</svg>` });
+}
+
+/* ---------- Training: Start, Ablauf, Ende ---------- */
+function startSession(mode, params) {
+  db.active = { id: uid(), ts: Date.now(), mode, params: Object.assign({}, params), putts: [], cur: null };
+  if (mode === 'random') db.active.cur = randDist(db.active.params, null);
+  save(); ui.view = 'play'; ui.pending = false; wake(true); render();
+}
+function record(hit, dir) {
+  const s = db.active; if (!s) return;
+  const used = Math.round(distanceFor(s) * 100) / 100;
+  s.putts.push({ d: used, h: hit ? 1 : 0, m: hit ? '' : (dir || '') });
+  if (s.mode === 'random') s.cur = randDist(s.params, used);
+  ui.pending = false; save(); buzz(hit); beep(hit);
+  if (isDone(s)) finish(); else render();
+}
+function undo() {
+  const s = db.active; if (!s || !s.putts.length) return;
+  const last = s.putts.pop();
+  if (s.mode === 'random') s.cur = last.d;
+  ui.pending = false; save(); render();
+}
+function finish() {
+  const s = db.active; if (!s) return;
+  s.end = Date.now(); delete s.cur;
+  db.sessions.push(s); db.active = null; save(); wake(false);
+  ui.summary = s; ui.view = 'summary'; render();
+}
+async function endEarly() {
+  const s = db.active; if (!s) return;
+  if (!s.putts.length) { db.active = null; save(); wake(false); ui.view = 'tabs'; render(); return; }
+  const r = await modal('Einheit beenden?', h('p', { class: 'muted' }, `${s.putts.length} Putts erfasst. Soll die Einheit gespeichert werden?`), [
+    { label: 'Speichern', value: 'save' }, { label: 'Verwerfen', value: 'drop', kind: 'danger' }, { label: 'Weiterputten', value: null, kind: 'ghost' }]);
+  if (r === 'save') finish();
+  else if (r === 'drop') { db.active = null; save(); wake(false); ui.view = 'tabs'; render(); }
+}
+
+function viewPlay() {
+  const s = db.active, p = s.params, n = s.putts.length, d = distanceFor(s);
+  const hits = s.putts.filter(x => x.h).length, st = streaks(s.putts);
+  let where = '', frac = 0, chips = null, hint = null;
+  if (s.mode === 'fixed' || s.mode === 'random') {
+    where = p.total ? `Putt ${n + 1} von ${p.total}` : `Putt ${n + 1}`; frac = p.total ? n / p.total : 0;
+    if (s.mode === 'random') where += ` · ${fmtD(p.min)} bis ${fmtD(p.max)}`;
+  }
+  else if (s.mode === 'streak') { where = `Serie ${st.cur} von ${p.target}`; frac = st.cur / p.target; }
+  else if (s.mode === 'jyly') {
+    const r = Math.min(Math.floor(n / 5), p.rounds - 1);
+    where = `Runde ${r + 1} von ${p.rounds} · Putt ${n % 5 + 1} von 5`; frac = n / (p.rounds * 5);
+    const pts = `${Math.round(d)} Punkte pro Treffer`;
+    if (r > 0) { const mm = s.putts.slice((r - 1) * 5, r * 5).filter(x => x.h).length; hint = h('div', { class: 'where', style: 'font-size:14px' }, `Letzte Runde ${mm} von 5 · ${pts}`); }
+    else hint = h('div', { class: 'where', style: 'font-size:14px' }, `Alle 5 Putts von diesem Tee · ${pts}`);
+  }
+  else {
+    const per = p.perStation, idx = Math.min(Math.floor(n / per), p.stations - 1);
+    where = `Station ${idx + 1} von ${p.stations}` + (per > 1 ? ` · Putt ${n % per + 1} von ${per}` : '');
+    frac = n / (p.stations * per);
+    chips = h('div', { class: 'stations', 'aria-hidden': 'true' }, Array.from({ length: p.stations }, (_, i) =>
+      h('span', { class: i === idx ? 'on' : (i < idx ? 'done' : '') }, String(Math.round(toU(p.start + i * p.step))))));
+  }
+  const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, s.putts.slice(-30).map(x => h('i', { class: x.h ? '' : 'm' })));
+  const distNode = h('div', { class: 'distbox' },
+    s.mode === 'fixed' ? h('button', { type: 'button', class: 'step', 'aria-label': 'Distanz verringern', on: { click: () => { s.cur = fromU(Math.max(1, Math.round(toU(d)) - 1)); save(); render(); } } }, '\u2212') : null,
+    h('div', { class: 'big' }, String(Math.round(toU(d))), h('small', null, uLabel())),
+    s.mode === 'fixed' ? h('button', { type: 'button', class: 'step', 'aria-label': 'Distanz erhöhen', on: { click: () => { s.cur = fromU(Math.min(S().unit === 'ft' ? 80 : 25, Math.round(toU(d)) + 1)); save(); render(); } } }, '+') : null);
+
+  let pad;
+  if (ui.pending) {
+    pad = h('div', { class: 'dirs' },
+      h('div', { class: 'where' }, 'Wohin ging der Putt?'),
+      h('div', { class: 'grid' }, ['s', 'g', 'l', 'r', 'o', ''].map(k => h('button', { type: 'button', on: { click: () => record(false, k) } }, k === '' ? 'Egal' : MISS[k]))),
+      h('button', { type: 'button', class: 'btn ghost', on: { click: () => { ui.pending = false; render(); } } }, 'Zurück'));
+  } else {
+    pad = h('div', { class: 'pad' },
+      h('button', { type: 'button', class: 'hit', on: { click: () => record(true) } }, 'Treffer', h('small', null, 'Ketten')),
+      h('button', { type: 'button', class: 'miss', on: { click: () => S().trackMiss ? (ui.pending = true, render()) : record(false) } }, 'Daneben', h('small', null, 'Fehlputt')));
+  }
+  return h('div', { class: 'play' },
+    h('div', { class: 'top' }, h('div', { class: 'mode' }, modeName(s.mode)),
+      h('div', { style: 'display:flex;gap:8px' },
+        h('button', { type: 'button', class: 'btn ghost small', disabled: !n, on: { click: undo } }, 'Rückgängig'),
+        h('button', { type: 'button', class: 'btn ghost small', on: { click: endEarly } }, 'Beenden'))),
+    distNode,
+    h('div', { class: 'where' }, where), hint,
+    h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, frac * 100)}%` })),
+    chips, dots,
+    h('div', { class: 'kpis' },
+      h('div', { class: 'kpi' }, h('b', null, `${hits}/${n}`), h('span', null, 'Treffer')),
+      s.mode === 'jyly' ? h('div', { class: 'kpi' }, h('b', null, String(jylyScore(s.putts))), h('span', null, 'Punkte')) : h('div', { class: 'kpi' }, h('b', null, pct(hits, n) + '%'), h('span', null, 'Quote')),
+      h('div', { class: 'kpi' }, h('b', null, `${st.cur} · ${st.best}`), h('span', null, 'Serie · Best'))),
+    pad);
+}
+
+function breakdown(putts) {
+  const m = new Map();
+  for (const p of putts) { const k = Math.round(toU(p.d)); const e = m.get(k) || { n: 0, h: 0 }; e.n++; e.h += p.h; m.set(k, e); }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]);
+}
+function viewSummary() {
+  const s = ui.summary, n = s.putts.length, hits = s.putts.filter(x => x.h).length, st = streaks(s.putts);
+  const items = breakdown(s.putts).map(([k, e]) => ({ label: String(k), v: pct(e.h, e.n), n: e.n }));
+  const mins = s.end ? Math.max(1, Math.round((s.end - s.ts) / 60000)) : null;
+  return h('div', { class: 'screen' },
+    h('div', { class: 'head' }, h('h1', null, 'Einheit fertig')),
+    h('div', { class: 'card' },
+      h('div', { class: 'muted' }, modeName(s.mode) + (mins ? ` · ${mins} min` : '')),
+      h('div', { class: 'num', style: 'font-family:var(--font-display);font-weight:700;font-size:72px;line-height:1' }, s.mode === 'jyly' ? String(jylyScore(s.putts)) : pct(hits, n) + '%'),
+      s.mode === 'jyly' ? h('div', null, `Punkte von maximal ${Math.round(s.params.rounds * 5 * s.params.top)} · Quote ${pct(hits, n)}%`) : null,
+      h('div', null, `${hits} von ${n} Putts getroffen · beste Serie ${st.best}`)),
+    items.length > 1 ? h('div', { class: 'card' }, h('h3', null, `Quote nach Distanz (${uLabel()})`), barChart(items, { label: 'Quote nach Distanz', suffix: '' })) : null,
+    h('button', { type: 'button', class: 'btn block', on: { click: () => startSession(s.mode, s.params) } }, 'Nochmal'),
+    h('button', { type: 'button', class: 'btn ghost block', on: { click: () => { ui.view = 'tabs'; ui.tab = 'train'; render(); } } }, 'Fertig'),
+    h('button', { type: 'button', class: 'btn ghost small', style: 'align-self:center', on: { click: async () => {
+      const ok = await modal('Einheit löschen?', h('p', { class: 'muted' }, 'Diese Einheit verschwindet aus der Statistik.'), [{ label: 'Löschen', value: true, kind: 'danger' }, { label: 'Abbrechen', value: null, kind: 'ghost' }]);
+      if (ok) { db.sessions = db.sessions.filter(x => x.id !== s.id); save(); ui.view = 'tabs'; render(); }
+    } } }, 'Einheit löschen'));
+}
+
+/* ---------- Tabs ---------- */
+function paramSummary(mode, p) {
+  const f = k => fmtD(p[k]);
+  if (mode === 'fixed') return `${f('distance')} · ${p.total ? p.total + ' Putts' : 'offen'}`;
+  if (mode === 'random') return `${f('min')} bis ${f('max')} · ${p.total ? p.total + ' Putts' : 'offen'}`;
+  if (mode === 'jyly') return `${p.rounds} Runden · ${fmtD(Math.max(1, p.top - 5))} bis ${f('top')}`;
+  if (mode === 'ladder') return `ab ${f('start')}, +${f('step')} · ${p.stations} × ${p.perStation}`;
+  return `${f('distance')} · Ziel ${p.target} in Folge`;
+}
+function viewTrain() {
+  const today = dayKey(Date.now());
+  let todayN = db.sessions.filter(s => dayKey(s.ts) === today).reduce((a, s) => a + s.putts.length, 0);
+  if (db.active && dayKey(db.active.ts) === today) todayN += db.active.putts.length;
+  const goal = S().goal;
+  const nodes = [
+    h('div', { class: 'head' }, h('div', null, h('h1', null, 'Putting'), h('div', { class: 'sub' }, 'Was trainierst du heute?'))),
+    h('div', { class: 'card' },
+      h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline' },
+        h('b', null, 'Heute'), h('span', { class: 'num muted' }, goal ? `${todayN} von ${goal} Putts` : `${todayN} Putts`)),
+      goal ? h('div', { class: 'bar hit', style: 'margin-top:8px' }, h('i', { style: `width:${Math.min(100, todayN / goal * 100)}%` })) : null)
+  ];
+  if (db.active) nodes.push(h('button', { type: 'button', class: 'card tap', on: { click: () => { ui.view = 'play'; wake(true); render(); } } },
+    h('div', { class: 'grow' }, h('div', { class: 'title' }, 'Laufende Einheit fortsetzen'), h('div', { class: 'desc' }, `${modeName(db.active.mode)} · ${db.active.putts.length} Putts`)),
+    h('span', { class: 'go', svg: ICON.go })));
+  for (const k in MODES) nodes.push(h('button', { type: 'button', class: 'card tap', on: { click: () => { ui.view = 'config'; ui.cfgMode = k; ui.cfg = Object.assign({}, S()[k]); render(); } } },
+    h('div', { class: 'grow' }, h('div', { class: 'title' }, MODES[k].name), h('div', { class: 'desc' }, paramSummary(k, S()[k]))),
+    h('span', { class: 'go', svg: ICON.go })));
+  return h('div', { class: 'screen' }, nodes);
+}
+function viewConfig() {
+  const k = ui.cfgMode, m = MODES[k];
+  return h('div', { class: 'screen' },
+    h('button', { type: 'button', class: 'back', on: { click: () => { ui.view = 'tabs'; render(); } } }, h('span', { svg: ICON.back }), 'Zurück'),
+    h('h1', null, m.name),
+    h('p', { class: 'muted', style: 'margin:0' }, m.desc),
+    h('div', { class: 'card' }, m.params.map(d => h('div', { class: 'row' }, h('div', { class: 'lbl' }, d.l), stepper(d, () => ui.cfg[d.k], v => setParam(ui.cfg, d, v, render))))),
+    h('p', { class: 'note', style: 'margin:0' }, 'Diese Werte gelten nur für diese Einheit. Die Standardwerte änderst du unter Einstellungen.'),
+    h('button', { type: 'button', class: 'btn block', on: { click: () => startSession(k, ui.cfg) } }, 'Training starten'));
+}
+
+/* Statistik */
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7);
+}
+function periodBounds(gran, off) {
+  const now = new Date(), Y = now.getFullYear(), M = now.getMonth(), D = now.getDate();
+  const short = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  if (gran === 'all') return { start: 0, end: Infinity, label: 'Gesamter Zeitraum' };
+  let st, en, label;
+  if (gran === 'day') { st = new Date(Y, M, D + off); en = new Date(Y, M, D + off + 1); label = st.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); }
+  else if (gran === 'week') {
+    st = new Date(Y, M, D - ((now.getDay() + 6) % 7) + off * 7); en = new Date(st.getFullYear(), st.getMonth(), st.getDate() + 7);
+    const last = new Date(en.getFullYear(), en.getMonth(), en.getDate() - 1);
+    label = `KW ${isoWeek(st)} · ${short(st)} bis ${short(last)}${last.getFullYear()}`;
+  }
+  else if (gran === 'month') { st = new Date(Y, M + off, 1); en = new Date(Y, M + off + 1, 1); label = st.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); }
+  else { st = new Date(Y + off, 0, 1); en = new Date(Y + off + 1, 0, 1); label = String(st.getFullYear()); }
+  return { start: st.getTime(), end: en.getTime(), label };
+}
+function statSessions(b) {
+  return db.sessions.filter(s => s.ts >= b.start && s.ts < b.end && (ui.mode === 'all' || s.mode === ui.mode));
+}
+function quoteOf(ss) {
+  const ps = ss.flatMap(s => s.putts);
+  return ps.length ? pct(ps.filter(x => x.h).length, ps.length) : null;
+}
+function activity(ss, gran, b) {
+  const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  const cnt = list => list.reduce((a, s) => a + s.putts.length, 0);
+  if (gran === 'day') return { title: 'Putts pro Einheit', goal: false, items: ss.slice().sort((a, c) => a.ts - c.ts).map(s => ({ label: fmtTime(s.ts), v: s.putts.length })) };
+  if (gran === 'week' || gran === 'month') {
+    const items = [];
+    for (let d = new Date(b.start); d.getTime() < b.end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      const key = dayKey(d.getTime());
+      items.push({ label: gran === 'week' ? d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '') : String(d.getDate()), v: cnt(ss.filter(s => dayKey(s.ts) === key)) });
+    }
+    return { title: 'Putts pro Tag', goal: true, items };
+  }
+  const now = new Date(), items = [];
+  for (let i = 0; i < 12; i++) {
+    const y = gran === 'year' ? new Date(b.start).getFullYear() : new Date(now.getFullYear(), now.getMonth() - 11 + i, 1).getFullYear();
+    const m = gran === 'year' ? i : new Date(now.getFullYear(), now.getMonth() - 11 + i, 1).getMonth();
+    items.push({ label: MON[m], v: cnt(ss.filter(s => { const d = new Date(s.ts); return d.getFullYear() === y && d.getMonth() === m; })) });
+  }
+  return { title: 'Putts pro Monat', goal: false, items };
+}
+function viewStats() {
+  const b = periodBounds(ui.gran, ui.off), ss = statSessions(b), putts = ss.flatMap(s => s.putts), n = putts.length, hits = putts.filter(p => p.h).length;
+  const head = h('div', { class: 'head' }, h('h1', null, 'Statistik'));
+  const filters = h('div', { class: 'filters' },
+    seg([['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat'], ['year', 'Jahr'], ['all', 'Alles']], ui.gran, v => { ui.gran = v; ui.off = 0; render(); }),
+    ui.gran === 'all' ? null : h('div', { class: 'period' },
+      h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Früherer Zeitraum', on: { click: () => { ui.off--; render(); } } }, '\u2039'),
+      h('div', { class: 'plabel' }, b.label),
+      h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Späterer Zeitraum', disabled: ui.off >= 0, on: { click: () => { ui.off++; render(); } } }, '\u203A')),
+    h('select', { 'aria-label': 'Trainingsart', on: { change: e => { ui.mode = e.target.value; render(); } } },
+      h('option', { value: 'all', selected: ui.mode === 'all' }, 'Alle Arten'),
+      Object.keys(MODES).map(k => h('option', { value: k, selected: ui.mode === k }, MODES[k].name))));
+  if (!n) return h('div', { class: 'screen' }, head, filters, h('div', { class: 'empty' }, 'Keine Putts in diesem Zeitraum.'));
+  const best = Math.max(0, ...ss.map(s => streaks(s.putts).best));
+  const circ = (lo, hi) => { const sel = putts.filter(p => p.d > lo && p.d <= hi); return { n: sel.length, p: pct(sel.filter(x => x.h).length, sel.length) }; };
+  const c1 = circ(0, 10), c2 = circ(10, 20);
+  const bd = breakdown(putts).map(([k, e]) => ({ label: String(k), v: pct(e.h, e.n), n: e.n }));
+  const sorted = ss.slice().sort((a, c) => a.ts - c.ts).slice(-30).map(s => pct(s.putts.filter(x => x.h).length, s.putts.length));
+  const missCount = {};
+  putts.filter(p => !p.h).forEach(p => { missCount[p.m || ''] = (missCount[p.m || ''] || 0) + 1; });
+  const misses = n - hits, maxMiss = Math.max(1, ...Object.values(missCount));
+  const prevName = { day: 'Vortag', week: 'Vorwoche', month: 'Vormonat', year: 'Vorjahr' }[ui.gran];
+  const prev = prevName ? quoteOf(statSessions(periodBounds(ui.gran, ui.off - 1))) : null;
+  const jy = ss.filter(s => s.mode === 'jyly').map(s => jylyScore(s.putts));
+  const act = activity(ss, ui.gran, b);
+  const actMax = Math.max(10, act.goal ? (S().goal || 0) : 0, ...act.items.map(x => x.v));
+  const tiles = [
+    h('div', { class: 'tile' }, h('b', null, pct(hits, n) + '%'), h('span', null, prev != null ? `Trefferquote · ${prevName} ${prev}%` : 'Trefferquote')),
+    h('div', { class: 'tile' }, h('b', null, String(n)), h('span', null, `Putts in ${ss.length} ${ss.length === 1 ? 'Einheit' : 'Einheiten'}`)),
+    h('div', { class: 'tile' }, h('b', null, c1.n ? c1.p + '%' : '–'), h('span', null, `Circle 1 (bis 10 m / 33 ft)${c1.n ? ' · ' + c1.n + ' Putts' : ''}`)),
+    h('div', { class: 'tile' }, h('b', null, c2.n ? c2.p + '%' : '–'), h('span', null, `Circle 2 (10–20 m)${c2.n ? ' · ' + c2.n + ' Putts' : ''}`)),
+    h('div', { class: 'tile' }, h('b', null, String(best)), h('span', null, 'Beste Serie')),
+    h('div', { class: 'tile' }, h('b', null, String(Math.round(n / ss.length))), h('span', null, 'Putts pro Einheit'))];
+  if (jy.length) tiles.push(
+    h('div', { class: 'tile' }, h('b', null, String(Math.max(...jy))), h('span', null, `Jyly Bestwert (${jy.length} ${jy.length === 1 ? 'Einheit' : 'Einheiten'})`)),
+    h('div', { class: 'tile' }, h('b', null, String(Math.round(jy.reduce((a, x) => a + x, 0) / jy.length))), h('span', null, 'Jyly Durchschnitt')));
+  return h('div', { class: 'screen' }, head, filters,
+    h('div', { class: 'tiles' }, tiles),
+    h('div', { class: 'card' }, h('h3', null, `Quote nach Distanz (${uLabel()})`), h('div', { class: 'note' }, 'Zahl unter der Distanz = Anzahl Putts. Blasse Balken haben weniger als 5 Putts.'), barChart(bd, { label: 'Quote nach Distanz' })),
+    sorted.length > 1 ? h('div', { class: 'card' }, h('h3', null, 'Quote pro Einheit'), lineChart(sorted, { label: 'Quote pro Einheit' })) : null,
+    misses ? h('div', { class: 'card' }, h('h3', null, 'Fehlputts'), Object.keys(missCount).sort((a, c) => missCount[c] - missCount[a]).map(k =>
+      h('div', { class: 'miss-row' }, h('span', null, MISS[k]), h('div', { class: 'bar' }, h('i', { style: `width:${missCount[k] / maxMiss * 100}%` })), h('span', { class: 'num' }, missCount[k])))) : null,
+    act.items.length ? h('div', { class: 'card' }, h('h3', null, act.title), barChart(act.items, { max: actMax, goal: act.goal ? S().goal : null, label: act.title, end: ui.gran === 'month' }), act.goal && S().goal ? h('div', { class: 'note' }, 'Gestrichelte Linie = Tagesziel') : null) : null);
+}
+function viewHistory() {
+  const list = db.sessions.slice().sort((a, b) => b.ts - a.ts);
+  return h('div', { class: 'screen' }, h('div', { class: 'head' }, h('h1', null, 'Verlauf')),
+    list.length ? h('div', { class: 'card' }, list.map(s => {
+      const n = s.putts.length, hits = s.putts.filter(x => x.h).length;
+      return h('div', { class: 'hist' },
+        h('div', { class: 'grow', style: 'flex:1;min-width:0' }, h('b', null, modeName(s.mode)),
+          h('div', { class: 'muted', style: 'font-size:14px' }, `${fmtDate(s.ts)}, ${fmtTime(s.ts)} · ${hits}/${n}${s.mode === 'jyly' ? ' · ' + jylyScore(s.putts) + ' Punkte' : ' · beste Serie ' + streaks(s.putts).best}`)),
+        h('div', { class: 'pc num' }, pct(hits, n) + '%'),
+        h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Einheit löschen', on: { click: async () => {
+          const ok = await modal('Einheit löschen?', h('p', { class: 'muted' }, `${modeName(s.mode)} vom ${fmtDate(s.ts)}, ${fmtTime(s.ts)}`), [{ label: 'Löschen', value: true, kind: 'danger' }, { label: 'Abbrechen', value: null, kind: 'ghost' }]);
+          if (ok) { db.sessions = db.sessions.filter(x => x.id !== s.id); save(); render(); }
+        } } }, 'Löschen'));
+    })) : h('div', { class: 'empty' }, 'Noch keine Einheiten gespeichert.'));
+}
+
+/* Einstellungen */
+async function exportData() {
+  const txt = JSON.stringify({ app: 'dgputt', v: 1, exported: new Date().toISOString(), settings: db.settings, sessions: db.sessions });
+  const ta = h('textarea', { readonly: true, 'aria-label': 'Sicherung' }); ta.value = txt;
+  const msg = h('div', { class: 'note' }, `${db.sessions.length} Einheiten. Kopiere den Text oder speichere die Datei.`);
+  const r = await modal('Daten sichern', h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, ta, msg), [
+    { label: 'Datei speichern', value: 'file' }, { label: 'Kopieren', value: 'copy', kind: 'ghost' }, { label: 'Schließen', value: null, kind: 'ghost' }]);
+  if (r === 'copy') { try { await navigator.clipboard.writeText(txt); } catch (e) { ta.select(); } }
+  if (r === 'file') {
+    try {
+      const a = h('a', { href: URL.createObjectURL(new Blob([txt], { type: 'application/json' })), download: 'putting-sicherung-' + dayKey(Date.now()) + '.json' });
+      document.body.append(a); a.click(); a.remove();
+    } catch (e) {}
+  }
+}
+async function importData() {
+  const ta = h('textarea', { 'aria-label': 'Sicherung einfügen', placeholder: 'Sicherungstext hier einfügen' });
+  const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Sicherungsdatei wählen', on: { change: async e => { const f = e.target.files[0]; if (f) ta.value = await f.text(); } } });
+  const err = h('div', { class: 'note' });
+  const r = await modal('Daten laden', h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, file, ta, err), [
+    { label: 'Zusammenführen', value: 'merge' }, { label: 'Ersetzen', value: 'replace', kind: 'danger' }, { label: 'Abbrechen', value: null, kind: 'ghost' }]);
+  if (!r) return;
+  try {
+    const o = JSON.parse(ta.value);
+    if (!o || !Array.isArray(o.sessions)) throw new Error('bad');
+    if (r === 'replace') db = normalize({ settings: o.settings, sessions: o.sessions, active: null });
+    else {
+      const ids = new Set(db.sessions.map(s => s.id));
+      o.sessions.forEach(s => { if (s && s.id && !ids.has(s.id)) db.sessions.push(s); });
+    }
+    save(); applyTheme(); render();
+    await modal('Fertig', h('p', null, `Jetzt gespeichert: ${db.sessions.length} Einheiten.`), [{ label: 'OK', value: true }]);
+  } catch (e) {
+    await modal('Das hat nicht geklappt', h('p', { class: 'muted' }, 'Der Text ist keine gültige Sicherung. Bitte den kompletten Text einfügen.'), [{ label: 'OK', value: true }]);
+  }
+}
+function setParam(obj, d, v, again) {
+  obj[d.k] = v;
+  if (obj.min != null && obj.max != null && (d.k === 'min' || d.k === 'max')) {
+    if (d.k === 'min' && obj.max < obj.min) { obj.max = obj.min; again(); }
+    if (d.k === 'max' && obj.min > obj.max) { obj.min = obj.max; again(); }
+  }
+}
+function setRow(label, hint, control) {
+  return h('div', { class: 'row' }, h('div', { class: 'lbl' }, label, hint ? h('small', null, hint) : null), control);
+}
+function viewSettings() {
+  const T = (id, key) => toggle(id, S()[key], v => { S()[key] = v; save(); });
+  const nodes = [h('div', { class: 'head' }, h('h1', null, 'Einstellungen'))];
+  if (!storageOK) nodes.push(h('div', { class: 'warn' }, 'Der Speicher dieses Browsers ist gesperrt. Deine Daten bleiben nur bis zum Schließen erhalten. Sichere sie regelmäßig.'));
+  nodes.push(
+    h('div', { class: 'card' },
+      setRow('Einheit', 'Für alle Distanzen', seg([['m', 'Meter'], ['ft', 'Feet']], S().unit, v => { S().unit = v; save(); render(); })),
+      setRow('Design', null, seg([['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']], S().theme, v => { S().theme = v; save(); applyTheme(); render(); })),
+      setRow('Tagesziel', '0 schaltet es aus', stepper({ l: 'Tagesziel', t: 'int', min: 0, max: 500, step: 10, zero: 'aus' }, () => S().goal, v => { S().goal = v; save(); }))),
+    h('div', { class: 'card' },
+      setRow('Fehlputts genauer erfassen', 'Nach „Daneben“ die Richtung wählen (kurz, lang, links, rechts, ausgespuckt)', T('t-miss', 'trackMiss')),
+      setRow('Vibration', null, T('t-hap', 'haptics')),
+      setRow('Ton', 'Kurzer Ton bei Treffer und Fehlputt', T('t-snd', 'sound')),
+      setRow('Display anlassen', 'Während einer Einheit', T('t-wake', 'wake'))));
+  for (const k in MODES) nodes.push(h('div', { class: 'card' }, h('h3', { style: 'margin-bottom:4px' }, 'Standard: ' + MODES[k].name),
+    MODES[k].params.map(d => setRow(d.l, null, stepper(d, () => S()[k][d.k], v => { setParam(S()[k], d, v, render); save(); })))));
+  nodes.push(h('div', { class: 'card' }, h('h3', { style: 'margin-bottom:6px' }, 'Daten'),
+    h('p', { class: 'note', style: 'margin:0 0 10px' }, `${db.sessions.length} Einheiten gespeichert, nur auf diesem Gerät. Sichere sie ab und zu, bevor du das Handy wechselst oder den Browser aufräumst.`),
+    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+      h('button', { type: 'button', class: 'btn ghost small', on: { click: exportData } }, 'Sichern'),
+      h('button', { type: 'button', class: 'btn ghost small', on: { click: importData } }, 'Laden'),
+      h('button', { type: 'button', class: 'btn danger small', on: { click: async () => {
+        const ok = await modal('Alle Daten löschen?', h('p', { class: 'muted' }, 'Alle Einheiten und Einstellungen werden entfernt. Das lässt sich nicht rückgängig machen.'), [{ label: 'Alles löschen', value: true, kind: 'danger' }, { label: 'Abbrechen', value: null, kind: 'ghost' }]);
+        if (ok) { db = normalize({}); save(); applyTheme(); wake(false); render(); }
+      } } }, 'Alles löschen'))));
+  return h('div', { class: 'screen' }, nodes);
+}
+
+/* ---------- Rendern ---------- */
+function render() {
+  const app = $('#app'), keep = app.querySelector('.screen');
+  const scrollTop = keep ? keep.scrollTop : 0;
+  app.replaceChildren();
+  if (ui.view === 'play' && db.active) { app.append(viewPlay()); return; }
+  if (ui.view === 'summary' && ui.summary) { app.append(viewSummary()); return; }
+  if (ui.view === 'config') { app.append(viewConfig()); return; }
+  ui.view = 'tabs';
+  const body = { train: viewTrain, stats: viewStats, history: viewHistory, settings: viewSettings }[ui.tab]();
+  const tabs = [['train', 'Training', ICON.train], ['stats', 'Statistik', ICON.stats], ['history', 'Verlauf', ICON.hist], ['settings', 'Einstellungen', ICON.set]];
+  app.append(body, h('nav', { class: 'nav', 'aria-label': 'Hauptmenü' }, tabs.map(([k, l, ic]) =>
+    h('button', { type: 'button', 'aria-current': ui.tab === k ? 'page' : null, on: { click: () => { ui.tab = k; render(); } } }, h('span', { svg: ic, style: 'display:contents' }), l))));
+  body.scrollTop = scrollTop;
+  body.querySelectorAll('.scroll.end').forEach(e => { e.scrollLeft = e.scrollWidth; });
+}
+
+applyTheme();
+if (db.active) ui.view = 'play';
+render();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.view === 'play') wake(true); });
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
